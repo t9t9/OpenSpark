@@ -49,3 +49,13 @@ src-tauri/       Tauri 셸 (명령 없음)
 ```
 
 백엔드를 붙일 때는 `main.ts`의 `startReply()`에서 `mockReply()` 대신 서버 스트리밍 응답을 쓰면 됩니다.
+
+## Screenshots
+
+| Chat | Model picker |
+| --- | --- |
+| ![Chat](docs/screenshots/01-chat.png) | ![Model picker](docs/screenshots/02-model-picker.png) |
+
+| Setting | Setting (more) |
+| --- | --- |
+| ![Setting](docs/screenshots/03-setting.png) | ![Setting more](docs/screenshots/04-setting-more.png) |
