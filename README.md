@@ -1,54 +1,18 @@
-# OpenSpark (UI 미리보기)
+# OpenSpark
 
-Ollama 데스크톱 앱(`ollama-main/app/ui`)의 화면 구성만 참고해 만든 **가벼운 Tauri v2 데스크톱 앱 UI**입니다.
-백엔드 연결 없이 모든 응답·모델 목록·연결 상태는 가짜(mock) 데이터입니다.
+**English** | [한국어](README.ko.md)
 
-| 항목 | 내용 |
+A lightweight **Tauri v2 desktop app** that chats with a local model through [llama.cpp](https://github.com/ggml-org/llama.cpp)
+and can link coding-agent CLIs (Claude Code, Codex, Grok, Antigravity). The layout is inspired by the Ollama desktop app.
+
+| | |
 | --- | --- |
-| 프레임워크 | Tauri 2 + Vite + TypeScript (React 등 UI 라이브러리 없음) |
-| 프런트 번들 | JS 약 29KB + CSS 약 14KB (gzip 약 15KB) |
-| 화면 | 새 채팅(시작 화면), 대화, 모델 선택기, 설정, 앱 연결 |
-| 저장 | 대화·설정은 WebView localStorage에만 저장 |
+| Framework | Tauri 2 + Vite + TypeScript (no UI library) |
+| Chat backend | `llama-server` (llama.cpp), default model **Gemma 4 E2B** (`ggml-org/gemma-4-E2B-it-GGUF`) |
+| Screens | New chat, conversation, model picker, Setting (general, Link, model, agent) |
+| Storage | Chats and settings live in the WebView `localStorage` only |
 
-## 준비물 (Windows)
-
-1. Node.js 18 이상
-2. Rust (https://rustup.rs) — `stable-x86_64-pc-windows-msvc`
-3. Visual Studio Build Tools의 "C++를 사용한 데스크톱 개발"
-4. WebView2 런타임 (Windows 10/11에는 대부분 설치되어 있음)
-
-## 실행
-
-```bat
-npm install
-npm run tauri:dev      :: 개발 모드 창 실행
-npm run tauri:build    :: 설치 파일 생성 → src-tauri\target\release\bundle\(nsis|msi)
-```
-
-또는 `dev.cmd` / `build.cmd`를 더블클릭하세요. 브라우저로만 UI를 보려면 `npm run dev` 후 http://localhost:1420 을 엽니다.
-
-## 단축키
-
-| 키 | 동작 |
-| --- | --- |
-| Enter / Shift+Enter | 보내기 / 줄바꿈 |
-| Ctrl+N | 새 채팅 |
-| Ctrl+B | 사이드바 열기·닫기 |
-| Ctrl+, | 설정 |
-| Esc | 모델 선택기 닫기 |
-
-## 구조
-
-```
-src/main.ts      화면 렌더링·상태·이벤트
-src/styles.css   Ollama 스타일 기반 라이트/다크 테마
-src/icons.ts     인라인 SVG 아이콘
-src/markdown.ts  응답용 초경량 마크다운 렌더러
-src/mock.ts      가짜 응답 (백엔드 연결 시 교체할 부분)
-src-tauri/       Tauri 셸 (명령 없음)
-```
-
-백엔드를 붙일 때는 `main.ts`의 `startReply()`에서 `mockReply()` 대신 서버 스트리밍 응답을 쓰면 됩니다.
+> Status: UI preview. Chat with the local model is real; the other model entries and agent/tool switches are still mock.
 
 ## Screenshots
 
@@ -59,3 +23,80 @@ src-tauri/       Tauri 셸 (명령 없음)
 | Setting | Setting (more) |
 | --- | --- |
 | ![Setting](docs/screenshots/03-setting.png) | ![Setting more](docs/screenshots/04-setting-more.png) |
+
+## Requirements (Windows)
+
+1. Node.js 18+
+2. Rust (https://rustup.rs), `stable-x86_64-pc-windows-msvc`
+3. Visual Studio Build Tools, "Desktop development with C++"
+4. WebView2 runtime (already present on most Windows 10/11 systems)
+5. llama.cpp release binaries (not bundled), see below
+
+## Run
+
+```bat
+npm install
+npm run tauri:dev      :: development window
+npm run tauri:build    :: installer -> src-tauri\target\release\bundle\(nsis|msi)
+```
+
+Or double-click `dev.cmd` / `build.cmd`. To view only the UI in a browser, run `npm run dev` and open http://localhost:1420
+(the llama.cpp and Connect features need the desktop app).
+
+## Local model (llama.cpp)
+
+The app starts `llama-server` on `127.0.0.1:11435` when you send the first message and streams the reply.
+On first run it downloads the Gemma 4 E2B GGUF into the model folder (default `~/.openspark/models`, changeable in Setting).
+
+Put the llama.cpp Windows release in one folder per backend under `~/.openspark/bin`:
+
+| Folder | Build | Used when |
+| --- | --- | --- |
+| `cuda13` | CUDA 13 | NVIDIA Blackwell (compute capability 12+) and driver 580+ |
+| `cuda12` | CUDA 12 | NVIDIA compute capability 5.0 to 11.x (for example RTX 3060) and driver 551+ |
+| `vulkan` | Vulkan | everything else (AMD/Intel GPUs, old drivers); falls back to CPU without a GPU |
+
+The GPU is detected with `nvidia-smi` at launch. If the chosen build exits immediately, the app retries with Vulkan.
+All layers are offloaded to the GPU when it has at least 4.5 GB of VRAM, otherwise the model runs on the CPU.
+You can also point `OPENSPARK_LLAMA_SERVER` at a `llama-server.exe`.
+
+## Link (coding-agent CLIs)
+
+In **Setting > Link**, **Connect** does the following in the background:
+
+1. Installs the CLI with the vendor's official installer if it is missing.
+2. Points it at the local `llama-server` through an isolated config folder under `~/.openspark/`
+   (your own CLI settings are never modified) and writes a launcher script `~/.openspark/bin/openspark-<name>.cmd`.
+3. Verifies the setup with a one-shot prompt. The LED turns green on success and red with the error text on failure.
+
+| App | Connection |
+| --- | --- |
+| Claude Code | Anthropic-compatible endpoint (`/v1/messages`) |
+| Codex | Responses API (`/v1/responses`) |
+| Grok | OpenAI-compatible (`chat_completions`) |
+| Antigravity | Cannot use the local model (Google account models only); Connect only installs and checks the CLI |
+
+Coding agents send long prompts, so Connect raises the context length to at least 32k.
+Connected apps appear under **Cloud** in the chat model picker; chatting with them is not implemented yet and still returns mock replies.
+
+## Shortcuts
+
+| Key | Action |
+| --- | --- |
+| Enter / Shift+Enter | Send / new line |
+| Ctrl+N | New chat |
+| Ctrl+B | Toggle sidebar |
+| Ctrl+, | Setting |
+| Esc | Close model picker |
+
+## Structure
+
+```
+src/main.ts          rendering, state, events, llama.cpp streaming, Connect UI
+src/styles.css       light/dark theme
+src/icons.ts         inline SVG icons
+src/markdown.ts      tiny markdown renderer for replies
+src/mock.ts          mock replies (non-local models)
+src-tauri/src/lib.rs llama-server launcher, GPU detection, Tauri commands
+src-tauri/src/cli.rs CLI install / configure / verify for Link
+```
